@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简Todo应用</title>
+    <!-- 内嵌CSS（无需static/css） -->
+    <style>
+        * {margin:0; padding:0; box-sizing:border-box; font-family:"微软雅黑", sans-serif;}
+        body {background:#f8f9fa; max-width:600px; margin:0 auto; padding:20px;}
+        h1 {color:#00F2EA; text-align:center; margin-bottom:30px;}
+        /* 添加表单 */
+        .add-form {display:flex; gap:10px; margin-bottom:30px;}
+        #todo-input {flex:1; padding:12px; border:1px solid #eee; border-radius:8px; outline:none; font-size:16px;}
+        #todo-input:focus {border-color:#00F2EA;}
+        .add-btn {padding:12px 24px; background:#00F2EA; color:#fff; border:none; border-radius:8px; cursor:pointer;}
+        /* 待办列表 */
+        .todo-list {display:flex; flex-direction:column; gap:10px;}
+        .todo-item {background:#fff; padding:16px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 1px 3px rgba(0,0,0,0.05);}
+        .todo-content {flex:1; font-size:16px; cursor:pointer;}
+        .todo-content.completed {text-decoration:line-through; color:#999;}
+        /* 按钮组 */
+        .btn-group {display:flex; gap:8px;}
+        .toggle-btn, .delete-btn {padding:6px 12px; border:none; border-radius:4px; cursor:pointer; font-size:14px;}
+        .toggle-btn {background:#e8f5e9; color:#28a745;}
+        .delete-btn {background:#fff3cd; color:#dc3545;}
+        /* 空提示 */
+        .empty-tip {text-align:center; color:#999; margin-top:50px; font-size:16px;}
+        /* 移动端适配 */
+        @media (max-width:500px) {
+            .add-form {flex-direction:column;}
+            .todo-item {flex-direction:column; align-items:flex-start; gap:10px;}
+            .btn-group {align-self:flex-end;}
+        }
+    </style>
+</head>
+<body>
+    <h1>Todo 待办管理</h1>
+
+    <!-- 添加待办表单 -->
+    <div class="add-form">
+        <input type="text" id="todo-input" placeholder="输入待办事项（按Enter添加）">
+        <button class="add-btn">添加</button>
+    </div>
+
+    <!-- 待办列表 -->
+    <div class="todo-list">
+        {% if todos %}
+            {% for todo in todos %}
+                <div class="todo-item">
+                    <div class="todo-content {% if todo.is_completed %}completed{% endif %}">
+                        {{ todo.content }}
+                    </div>
+                    <div class="btn-group">
+                        <button class="toggle-btn" data-id="{{ todo.id }}">
+                            {% if todo.is_completed %}取消完成{% else %}标记完成{% endif %}
+                        </button>
+                        <button class="delete-btn" data-id="{{ todo.id }}">删除</button>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-tip">暂无待办事项，添加你的第一个待办吧！</div>
+        {% endif %}
+    </div>
+
+    <!-- 内嵌JS（无需static/js） -->
+    <script>
+        // 页面加载完成后绑定事件
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('todo-input');
+            const addBtn = document.querySelector('.add-btn');
+            const todoList = document.querySelector('.todo-list');
+
+            // 添加待办
+            addBtn.addEventListener('click', addTodo);
+            input.addEventListener('keypress', e => e.key === 'Enter' && addTodo());
+
+            function addTodo() {
+                const content = input.value.trim();
+                if (!content) {alert('请输入待办内容！'); return;}
+                // 发送请求
+                fetch('/add', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({content: content})
+                }).then(res => res.json()).then(data => {
+                    alert(data.msg);
+                    if (data.code === 0) {
+                        input.value = '';
+                        window.location.reload(); // 刷新页面（极简版，替代局部刷新）
+                    }
+                });
+            }
+
+            // 绑定删除/标记完成事件
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.dataset.id;
+                    fetch(`/toggle/${id}`, {method: 'POST'})
+                    .then(res => res.json()).then(data => {
+                        alert(data.msg);
+                        if (data.code === 0) window.location.reload();
+                    });
+                });
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    if (!confirm('确定删除？')) return;
+                    const id = this.dataset.id;
+                    fetch(`/delete/${id}`, {method: 'POST'})
+                    .then(res => res.json()).then(data => {
+                        alert(data.msg);
+                        if (data.code === 0) window.location.reload();
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>
